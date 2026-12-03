@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SKJ MASTER AI</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0b0f14; color: #eef2f6; padding: 14px; }
+    .box { max-width: 720px; margin: 0 auto 14px; background: #141b24; border: 1px solid #263241; border-radius: 12px; padding: 14px; }
+    h2, h3 { margin: 0 0 10px; font-size: 16px; }
+    input, textarea, select, button { width: 100%; border-radius: 8px; border: 1px solid #2d3b4e; background: #0d131a; color: #fff; padding: 10px; margin-bottom: 10px; font-size: 14px; }
+    button { background: #16a34a; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #2563eb; }
+    button.ghost { background: #1e293b; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+    .chat { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .msg { padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; line-height: 1.45; font-size: 14px; }
+    .user { background: #1d4ed8; align-self: flex-end; max-width: 85%; }
+    .ai { background: #1f2937; align-self: flex-start; max-width: 90%; border: 1px solid #334155; }
+    .sys { background: #13221a; color: #86efac; font-size: 12px; }
+    .small { font-size: 12px; color: #94a3b8; margin-top: -4px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>SKJ MASTER AI</h2>
+    <div class="small">Keys are saved locally in this browser only.</div>
+    <input id="geminiKey" type="password" placeholder="Gemini API Key" />
+    <input id="sbUrl" type="text" placeholder="Supabase Project URL (https://...supabase.co)" />
+    <input id="sbKey" type="password" placeholder="Supabase Publishable / Anon Key" />
+    <input id="ghRepo" type="text" placeholder="GitHub Repo (e.g. jamrizwanaslam/SKJ-MASTER-AI)" />
+    <div class="row">
+      <button onclick="saveConfig()">Save Settings</button>
+      <button class="secondary" onclick="loadStorySkill()">Load skills/story.md</button>
+    </div>
+    <div id="status" class="msg sys" style="display:none;"></div>
+  </div>
+
+  <div class="box">
+    <h3>Chat & Persistent Memory</h3>
+    <div id="chat" class="chat"></div>
+    <textarea id="prompt" rows="3" placeholder="Ask SKJ MASTER AI, or say: remember my name is ..."></textarea>
+    <div class="row">
+      <button onclick="sendMessage()">Send</button>
+      <button class="ghost" onclick="viewMemories()">Memories</button>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      geminiKey: document.getElementById('geminiKey'),
+      sbUrl: document.getElementById('sbUrl'),
+      sbKey: document.getElementById('sbKey'),
+      ghRepo: document.getElementById('ghRepo'),
+      status: document.getElementById('status'),
+      chat: document.getElementById('chat'),
+      prompt: document.getElementById('prompt')
+    };
+
+    let storySkillText = '';
+
+    function showStatus(text) {
+      els.status.style.display = 'block';
+      els.status.textContent = text;
+    }
+
+    function addMsg(text, cls) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + cls;
+      div.textContent = text;
+      els.chat.appendChild(div);
+      els.chat.scrollTop = els.chat.scrollHeight;
+    }
+
+    function saveConfig() {
+      localStorage.setItem('skj_cfg', JSON.stringify({
+        geminiKey: els.geminiKey.value.trim(),
+        sbUrl: els.sbUrl.value.trim().replace(/\/+$/, ''),
+        sbKey: els.sbKey.value.trim(),
+        ghRepo: els.ghRepo.value.trim()
+      }));
+      showStatus('Settings saved locally in browser.');
+    }
+
+    function loadConfig() {
+      const raw = localStorage.getItem('skj_cfg');
+      if (!raw) return {};
+      const cfg = JSON.parse(raw);
+      els.geminiKey.value = cfg.geminiKey || '';
+      els.sbUrl.value = cfg.sbUrl || '';
+      els.sbKey.value = cfg.sbKey || '';
+      els.ghRepo.value = cfg.ghRepo || '';
+      return cfg;
+    }
+
+    async function loadStorySkill() {
+      const cfg = loadConfig();
+      if (!cfg.ghRepo) return showStatus('Enter GitHub Repo first (e.g. jamrizwanaslam/SKJ-MASTER-AI).');
+      const url = `https://raw.githubusercontent.com/${cfg.ghRepo}/main/skills/story.md`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status + ' (if private repo or branch differs, check path)');
+        storySkillText = await res.text();
+        showStatus('Loaded skills/story.md (' + storySkillText.length + ' chars).');
+      } catch (e) {
+        showStatus('Could not load skills/story.md: ' + e.message);
+      }
+    }
+
+    async function fetchMemories(cfg) {
+      if (!cfg.sbUrl || !cfg.sbKey) return [];
+      const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?select=key,value,skill,updated_at&order=id.desc&limit=20`, {
+        headers: {
+          'apikey': cfg.sbKey,
+          'Authorization': 'Bearer ' + cfg.sbKey
+        }
+      });
+      if (!res.ok) return [];
+      return await res.json();
+    }
+
+    async function upsertMemory(cfg, key, value, skill = 'general') {
+      if (!cfg.sbUrl || !cfg.sbKey) return false;
+      const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?on_conflict=key`, {
+        method: 'POST',
+        headers: {
+          'apikey': cfg.sbKey,
+          'Authorization': 'Bearer ' + cfg.sbKey,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify([{ key, value, skill, updated_at: new Date().toISOString() }])
+      });
+      return res.ok;
+    }
+
+    async function viewMemories() {
+      const cfg = loadConfig();
+      const mems = await fetchMemories(cfg);
+      if (!mems.length) return addMsg('No memories found (or check Supabase URL/Key & RLS policy).', 'ai');
+      addMsg('Saved Memories:\n' + mems.map(m => `• ${m.key}: ${m.value} [${m.skill}]`).join('\n'), 'ai');
+    }
+
+    async function sendMessage() {
+      const cfg = loadConfig();
+      const text = els.prompt.value.trim();
+      if (!text) return;
+      if (!cfg.geminiKey) return showStatus('Enter Gemini API Key first.');
+
+      els.prompt.value = '';
+      addMsg(text, 'user');
+
+      // Quick command to save memory directly: "remember <key>: <value>" or "remember <value>"
+      const remMatch = text.match(/^remember\s+([^:]+):\s*(.+)$/i);
+      if (remMatch) {
+        const ok = await upsertMemory(cfg, remMatch[1].trim(), remMatch[2].trim(), 'user');
+        addMsg(ok ? `Saved memory "${remMatch[1].trim()}".` : 'Failed to save memory (check Supabase RLS policy).', 'ai');
+        return;
+      }
+
+      const mems = await fetchMemories(cfg);
+      const memContext = mems.length ? mems.map(m => `- ${m.key}: ${m.value}`).join('\n') : 'None';
+      const systemInstruction = [
+        'You are SKJ MASTER AI.',
+        'Persistent Memories:\n' + memContext,
+        storySkillText ? 'Story Skill Instructions:\n' + storySkillText : ''
+      ].filter(Boolean).join('\n\n');
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text }] }]
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || 'No response';
+        addMsg(reply, 'ai');
+      } catch (e) {
+        addMsg('Error: ' + e.message, 'ai');
+      }
+    }
+
+    loadConfig();
+  </script>
+</body>
+  </html>
+  
