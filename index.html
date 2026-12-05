@@ -122,19 +122,28 @@
     }
 
     async function upsertMemory(cfg, key, value, skill = 'general') {
-      if (!cfg.sbUrl || !cfg.sbKey) return false;
-      const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?on_conflict=key`, {
-        method: 'POST',
-        headers: {
-          'apikey': cfg.sbKey,
-          'Authorization': 'Bearer ' + cfg.sbKey,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify([{ key, value, skill, updated_at: new Date().toISOString() }])
-      });
-      return res.ok;
+  if (!cfg.sbUrl || !cfg.sbKey) return 'Missing Supabase URL or Key';
+  try {
+    const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?on_conflict=key`, {
+      method: 'POST',
+      headers: {
+        'apikey': cfg.sbKey,
+        'Authorization': 'Bearer ' + cfg.sbKey,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify([{ key, value, skill, updated_at: new Date().toISOString() }])
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      return `HTTP ${res.status}: ${errText}`;
     }
+    return true;
+  } catch (err) {
+    return `Network/Fetch error: ${err.message}`;
+  }
+    }
+    
 
     async function viewMemories() {
       const cfg = loadConfig();
@@ -155,9 +164,14 @@
       // Quick command to save memory directly: "remember <key>: <value>" or "remember <value>"
       const remMatch = text.match(/^remember\s+([^:]+):\s*(.+)$/i);
       if (remMatch) {
-        const ok = await upsertMemory(cfg, remMatch[1].trim(), remMatch[2].trim(), 'user');
-        addMsg(ok ? `Saved memory "${remMatch[1].trim()}".` : 'Failed to save memory (check Supabase RLS policy).', 'ai');
-        return;
+        const saveRes = await upsertMemory(cfg, remMatch[1].trim(), remMatch[2].trim(), 'general');
+if (saveRes === true) {
+  addMsg(`Saved memory "${remMatch[1].trim()}".`);
+} else {
+  addMsg(`Failed to save memory -> ${saveRes}`);
+}
+return;
+        
       }
 
       const mems = await fetchMemories(cfg);
