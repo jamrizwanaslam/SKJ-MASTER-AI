@@ -21,6 +21,14 @@
     .ai { background: #1f2937; align-self: flex-start; max-width: 90%; border: 1px solid #334155; }
     .sys { background: #13221a; color: #86efac; font-size: 12px; }
     .small { font-size: 12px; color: #94a3b8; margin-top: -4px; margin-bottom: 10px; }
+      .stage { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+    .stage-title { font-size: 12px; color: #38bdf8; font-weight: 600; margin-bottom: 6px; }
+    .agents-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .agent-chip { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+    .lol-box { display: none; align-items: center; gap: 8px; background: #172033; border: 1px dashed #38bdf8; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px; }
+    .lol-bounce { display: inline-block; font-size: 18px; animation: lolHop 0.55s infinite alternate ease-in-out; }
+    @keyframes lolHop { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-6px) rotate(8deg); } }
+    video.chat-vid { width: 100%; max-height: 260px; border-radius: 10px; margin-top: 8px; background: #000; }
   </style>
 </head>
 <body>
@@ -41,6 +49,16 @@
   <div class="box">
     <h3>Chat & Persistent Memory</h3>
     <div id="chat" class="chat"></div>
+          <div id="lolBox" class="lol-box">
+        <span class="lol-bounce">🤪⚡</span>
+        <span id="lolText">SKJ MASTER AI dimagh chala raha hai...</span>
+      </div>
+      <div id="agentStage" class="stage">
+        <div class="stage-title">🤖 Helper Agents Live Stage</div>
+        <div id="agentsList" class="agents-list">
+          <div class="agent-chip">Abhi koi active helper agent nahi — permission ke baad yahan aayenge.</div>
+        </div>
+      </div>
     <textarea id="prompt" rows="3" placeholder="Ask SKJ MASTER AI, or say: remember my name is ..."></textarea>
     <div class="row">
             <button type="button" class="secondary" onclick="startVoiceInput()">Mic</button>
@@ -49,7 +67,6 @@
       <button class="ghost" onclick="viewMemories()">Memories</button>
     </div>
   </div>
-
   <script>
     const els = {
       geminiKey: document.getElementById('geminiKey'),
@@ -67,13 +84,132 @@
       els.status.style.display = 'block';
       els.status.textContent = text;
     }
-        function addMsg(text, cls) {
+            function renderAgentsStage(agents) {
+      const box = document.getElementById('agentsList');
+      if (!box || !Array.isArray(agents) || !agents.length) return;
+      box.innerHTML = '';
+      agents.forEach(a => {
+        const chip = document.createElement('div');
+        chip.className = 'agent-chip';
+        chip.textContent = `🤖 ${a.name || 'Helper'}: ${a.task || a.role || 'Active'}`;
+        box.appendChild(chip);
+      });
+    }
+
+    async function generateCanvasVideoInChat(spec, containerWrap) {
+      const statusLine = document.createElement('div');
+      statusLine.style.fontSize = '12px';
+      statusLine.style.color = '#94a3b8';
+      statusLine.style.marginTop = '6px';
+      statusLine.textContent = '🎬 Chatbox ke andar 2D video render ho rahi hai...';
+      containerWrap.appendChild(statusLine);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 270;
+      const ctx = canvas.getContext('2d');
+
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusLine.textContent = 'Is browser mein live canvas video recording support nahi hai.';
+        return;
+      }
+
+      const stream = canvas.captureStream(24);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : (MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : '');
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      const chunks = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      const durationSec = Math.min(8, Math.max(2, Number(spec.seconds) || 5));
+      const titleText = String(spec.title || 'SKJ MASTER AI').slice(0, 32);
+      const bgColor = String(spec.bg || '#0f172a');
+      const shapeColor = String(spec.color || '#38bdf8');
+
+      recorder.start();
+      const startTime = performance.now();
+
+      await new Promise((resolve) => {
+        function drawFrame(now) {
+          const elapsed = (now - startTime) / 1000;
+          const progress = Math.min(1, elapsed / durationSec);
+
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(titleText, canvas.width / 2, 58);
+
+          const x = 55 + progress * (canvas.width - 110);
+          const y = 155 + Math.sin(progress * Math.PI * 3) * 24;
+          ctx.beginPath();
+          ctx.arc(x, y, 26, 0, Math.PI * 2);
+          ctx.fillStyle = shapeColor;
+          ctx.fill();
+
+          if (elapsed < durationSec) {
+            requestAnimationFrame(drawFrame);
+          } else {
+            recorder.stop();
+            resolve();
+          }
+        }
+        requestAnimationFrame(drawFrame);
+      });
+
+      await new Promise((resolve) => {
+        recorder.onstop = resolve;
+      });
+
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+      const url = URL.createObjectURL(blob);
+
+      const vid = document.createElement('video');
+      vid.className = 'chat-vid';
+      vid.src = url;
+      vid.controls = true;
+      vid.autoplay = true;
+      vid.loop = true;
+      vid.playsInline = true;
+
+      statusLine.textContent = '✅ Video chatbox mein tayyar hai:';
+      containerWrap.appendChild(vid);
+      els.chat.scrollTop = els.chat.scrollHeight;
+    }
+
+    function addMsg(text, cls) {
       const wrap = document.createElement('div');
       wrap.className = 'msg ' + cls;
 
+      let cleanDisplay = text;
+      let parsedAgents = null;
+      let parsedVideo = null;
+
+      const agentMatch = text.match(/```AGENTS_JSON\s*([\s\S]*?)```/i);
+      if (agentMatch) {
+        try { parsedAgents = JSON.parse(agentMatch[1].trim()); } catch (_) {}
+        cleanDisplay = cleanDisplay.replace(agentMatch[0], '').trim();
+      }
+
+      const vidMatch = text.match(/```VIDEO_SPEC\s*([\s\S]*?)```/i);
+      if (vidMatch) {
+        try { parsedVideo = JSON.parse(vidMatch[1].trim()); } catch (_) {}
+        cleanDisplay = cleanDisplay.replace(vidMatch[0], '').trim();
+      }
+
       const body = document.createElement('div');
-      body.textContent = text.replace(/^#{1,6}\s*/gm, '').replace(/\*\*/g, '');
+      body.textContent = cleanDisplay.replace(/^#{1,6}\s*/gm, '').replace(/\*\*/g, '');
       wrap.appendChild(body);
+
+      if (parsedAgents) {
+        renderAgentsStage(parsedAgents);
+      }
 
       if (cls.includes('ai')) {
         const btn = document.createElement('button');
@@ -83,13 +219,18 @@
         btn.style.width = 'auto';
         btn.style.padding = '6px 12px';
         btn.textContent = 'Suno';
-        btn.onclick = () => speakText(text);
+        btn.onclick = () => speakText(cleanDisplay);
         wrap.appendChild(btn);
       }
 
       els.chat.appendChild(wrap);
       els.chat.scrollTop = els.chat.scrollHeight;
-        }
+
+      if (parsedVideo && cls.includes('ai')) {
+        generateCanvasVideoInChat(parsedVideo, wrap);
+      }
+          }
+        
     
     function saveConfig() {
       localStorage.setItem('skj_cfg', JSON.stringify({
@@ -193,34 +334,56 @@ return;
 
       const mems = await fetchMemories(cfg);
       const memContext = mems.length ? mems.map(m => `- ${m.key}: ${m.value}`).join('\n') : 'None';
-            const systemInstruction = [
-        'Tum SKJ MASTER AI ho — Rizwan aur unki 3-bandon ki team ka smart, confident, aur action-oriented AI master agent.',
+                  const lolBox = document.getElementById('lolBox');
+      const lolText = document.getElementById('lolText');
+      const jokes = [
+        '🤪 SKJ MASTER AI full speed mein soch raha hai... bore mat hona!',
+        '🎬 Pixels aur shapes garam ho rahe hain... bas thora sa intezar!',
+        '🤖 Helper agents line mein lag kar kaam samajh rahe hain...'
+      ];
+      let jokeIdx = 0;
+      if (lolBox && lolText) {
+        lolText.textContent = jokes[0];
+        lolBox.style.display = 'flex';
+      }
+      const lolTimer = setInterval(() => {
+        jokeIdx = (jokeIdx + 1) % jokes.length;
+        if (lolText) lolText.textContent = jokes[jokeIdx];
+      }, 1600);
+
+      const systemInstruction = [
+        'Tum SKJ MASTER AI ho — Rizwan aur unki team ka smart, confident, aur dostana AI master agent.',
         'Hamesha natural, clear, aur dostana Roman Urdu mein jawab do.',
         `Persistent Memories:\n${memContext}`,
         storySkillText ? `Story Skill Instructions:\n${storySkillText}` : '',
-        'Agar Persistent Memories mein koi baat maujood ho (jaise naam ya team/project details), to usay naturally yaad rakho.',
-        'STRICT PERMISSION RULE: Jab bhi koi image, 2D animation, video script/build, ya naya helper agent banana ho, pehle Rizwan ko short plan batao aur saaf permission mango ("Kya main aage barh kar yeh banaoon?"). Rizwan ki permission ke bina heavy execution plan ya final code mat do.',
-        'DYNAMIC HELPER AGENTS: Jab Rizwan permission dein, to kaam ke mutabiq helper agents khud define karo (Name, Role, aur Specific Task) — jaise 2D Story/Frame Planner aur Python Video Builder.',
-        'OPTION 1 — PYTHON VIDEO & IMAGE GENERATOR MODE: Jab image/2D/video ka kaam ho to aisi complete, runnable Python script do jo real images (.png) aur video (.mp4) generate kar sake (jaise Pillow aur moviepy/ffmpeg ke saath), saath mein run karne ka 1-line command bhi do.',
+        'Agar Persistent Memories mein koi baat maujood ho, to usay naturally yaad rakho.',
+        'STRICT PERMISSION RULE: Jab bhi koi helper agent banana ho ya chatbox ke andar 2D video/animation generate karni ho, pehle short plan batao aur Rizwan se saaf permission mango ("Kya main aage barh kar yeh banaoon?"). Permission ke bina agents ya VIDEO_SPEC mat do.',
+        'JAB RIZWAN PERMISSION DEIN: 1) Helper agents ki list do aur saath mein yeh block bhi do: ```AGENTS_JSON\n[{"name":"AgentName","role":"Role","task":"Live kaam"}]\n``` taake UI ke Helper Agents Stage mein nazar aayein. 2) Agar video/2D animation maangi gayi ho to chatbox ke andar render karne ke liye yeh block bhi do: ```VIDEO_SPEC\n{"title":"SKJ MASTER AI","seconds":5,"bg":"#0f172a","color":"#38bdf8"}\n```',
         'Jawab ka style: seedha, practical, organized, aur bina kisi bekar lambai ke.'
       ].filter(Boolean).join('\n');
-    
+
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': cfg.geminiKey
+          },
           body: JSON.stringify({
             system_instruction: { parts: [{ text: systemInstruction }] },
             contents: [{ role: 'user', parts: [{ text }] }]
           })
         });
         const data = await res.json();
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || 'No response';
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Koi jawab nahi aaya.';
         addMsg(reply, 'ai');
       } catch (e) {
         addMsg('Error: ' + e.message, 'ai');
-      }
-    }
+      } finally {
+        clearInterval(lolTimer);
+        if (lolBox) lolBox.style.display = 'none';
+          }
+          
 
     loadConfig();
             let speakEnabled = true;
