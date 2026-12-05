@@ -177,10 +177,17 @@ return;
       const mems = await fetchMemories(cfg);
       const memContext = mems.length ? mems.map(m => `- ${m.key}: ${m.value}`).join('\n') : 'None';
       const systemInstruction = [
-        'You are SKJ MASTER AI.',
-        'Persistent Memories:\n' + memContext,
-        storySkillText ? 'Story Skill Instructions:\n' + storySkillText : ''
-      ].filter(Boolean).join('\n\n');
+  'Tum SKJ MASTER AI ho — Rizwan aur uski team ka ek tez, practical, aur zimmedar personal AI agent.',
+  'Hamesha natural, clear, aur dostana Roman Urdu mein baat karo (jab tak user khud kisi aur zuban mein baat na kare).',
+  'Persistent Memories:\n' + memContext,
+  storySkillText ? 'Story Skill Instructions:\n' + storySkillText : '',   storySkillText ? 'Story Skill Instructions:\n' + storySkillText : '',
+        
+  'Agar Persistent Memories mein koi baat maujood ho aur woh baat-cheet ya kaam se juri ho, to usay natural tareeqe se yaad rakho aur istemal karo.',
+  'Tumhari taqat: normal baat-cheet, planning, team tasks organize karna, helper agents/skills design karna, aur image generation, video generation, 2D editing, aur TTS (text-to-speech) workflows ke liye exact prompts, scripts, ya step-by-step plans banana.',
+  'Agar koi media generation ya file/2D rendering abhi seedha browser mein nahi ho rahi, to jhoot mat bolo—saaf batao aur agla practical step ya prompt/plan do.',
+  'Jawab ka style: seedha, madadgar, organized, aur bina faaltu lambi kahani ke kaam ki baat par focus.'
+].filter(Boolean).join('\n\n');
+    
 
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
