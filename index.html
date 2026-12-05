@@ -67,15 +67,30 @@
       els.status.style.display = 'block';
       els.status.textContent = text;
     }
+        function addMsg(text, cls) {
+      const wrap = document.createElement('div');
+      wrap.className = 'msg ' + cls;
 
-    function addMsg(text, cls) {
-      const div = document.createElement('div');
-      div.className = 'msg ' + cls;
-      div.textContent = text;
-      els.chat.appendChild(div);
+      const body = document.createElement('div');
+      body.textContent = text.replace(/^#{1,6}\s*/gm, '').replace(/\*\*/g, '');
+      wrap.appendChild(body);
+
+      if (cls.includes('ai')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ghost';
+        btn.style.marginTop = '8px';
+        btn.style.width = 'auto';
+        btn.style.padding = '6px 12px';
+        btn.textContent = 'Suno';
+        btn.onclick = () => speakText(text);
+        wrap.appendChild(btn);
+      }
+
+      els.chat.appendChild(wrap);
       els.chat.scrollTop = els.chat.scrollHeight;
-    }
-
+        }
+    
     function saveConfig() {
       localStorage.setItem('skj_cfg', JSON.stringify({
         geminiKey: els.geminiKey.value.trim(),
@@ -203,21 +218,22 @@ return;
         const data = await res.json();
         const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || 'No response';
         addMsg(reply, 'ai');
-                  speakText(reply);
       } catch (e) {
         addMsg('Error: ' + e.message, 'ai');
       }
     }
 
     loadConfig();
-        let speakEnabled = true;
+            let speakEnabled = true;
+    let activeRec = null;
 
-    function pickFemaleVoice() {
+    function pickPakistaniOrFemaleVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       return (
-        voices.find(v => /female|woman|zira|samantha|victoria|google uk english female|google us english|heera|lekha|priya|ur/i.test(v.name + ' ' + v.lang)) ||
-        voices.find(v => v.lang.toLowerCase().includes('en') || v.lang.toLowerCase().includes('hi') || v.lang.toLowerCase().includes('ur')) ||
+        voices.find(v => /ur-pk|urdu|pakistan/i.test(v.lang + ' ' + v.name)) ||
+        voices.find(v => /natural|neural|google uk english female|google us english|samantha|ava|aria|jenny|zira|priya|heera|female/i.test(v.name)) ||
+        voices.find(v => /hi-in|en-in|en-gb|en-us/i.test(v.lang)) ||
         voices[0] ||
         null
       );
@@ -234,14 +250,23 @@ return;
     }
 
     function speakText(text) {
-      if (!speakEnabled || !('speechSynthesis' in window)) return;
+      if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
-      const cleanText = text.replace(/[#*`]/g, '');
+      const cleanText = text
+        .replace(/[#*`_~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!cleanText) return;
       const utter = new SpeechSynthesisUtterance(cleanText);
-      const chosenVoice = pickFemaleVoice();
-      if (chosenVoice) utter.voice = chosenVoice;
-      utter.pitch = 1.15;
-      utter.rate = 1;
+      const chosenVoice = pickPakistaniOrFemaleVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang || 'ur-PK';
+      } else {
+        utter.lang = 'ur-PK';
+      }
+      utter.pitch = 1.06;
+      utter.rate = 0.96;
       window.speechSynthesis.speak(utter);
     }
 
@@ -251,23 +276,68 @@ return;
         showStatus('Is browser mein voice input support nahi hai.');
         return;
       }
-      const rec = new SpeechRec();
-      rec.lang = 'ur-PK';
-      rec.interimResults = false;
-      showStatus('Bolna shuru karo...');
-      rec.onresult = (e) => {
-        const spoken = e.results[0][0].transcript;
-        els.prompt.value = spoken;
-        showStatus('Voice capture ho gayi.');
-      };
-      rec.onerror = () => {
-        showStatus('Voice capture mein masla aaya, dobara try karo.');
-      };
-      rec.start();
+
+      if (activeRec) {
+        try { activeRec.stop(); } catch (_) {}
+        activeRec = null;
+      }
+
+      const langs = ['ur-PK', 'hi-IN', 'en-IN'];
+      let gotSpeech = false;
+
+      function listenWithLang(idx) {
+        const rec = new SpeechRec();
+        activeRec = rec;
+        rec.lang = langs[idx];
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        gotSpeech = false;
+
+        showStatus(`Bolna shuru karo (${langs[idx]})...`);
+
+        rec.onresult = (e) => {
+          let transcript = '';
+          for (let i = 0; i < e.results.length; i++) {
+            transcript += e.results[i][0].transcript;
+          }
+          if (transcript.trim()) {
+            gotSpeech = true;
+            els.prompt.value = transcript.trim();
+            showStatus('Sun raha hoon...');
+          }
+        };
+
+        rec.onerror = (e) => {
+          if (!gotSpeech && idx + 1 < langs.length) {
+            listenWithLang(idx + 1);
+            return;
+          }
+          showStatus(`Voice error (${e.error || 'unknown'}). Dobara Mic dabao.`);
+        };
+
+        rec.onend = () => {
+          activeRec = null;
+          if (gotSpeech) {
+            showStatus('Voice capture ho gayi.');
+          } else if (idx + 1 < langs.length) {
+            listenWithLang(idx + 1);
+          } else {
+            showStatus('Aawaz capture nahi hui—mic ke qareeb bol kar dobara try karo.');
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (err) {
+          showStatus('Mic start nahi ho saka: ' + err.message);
+        }
+      }
+
+      listenWithLang(0);
     }
 
     if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = () => pickFemaleVoice();
+      window.speechSynthesis.onvoiceschanged = () => pickPakistaniOrFemaleVoice();
     }
     
   </script>
