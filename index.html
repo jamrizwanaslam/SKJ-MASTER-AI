@@ -1,72 +1,391 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SKJ MASTER AI</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0b0f14; color: #eef2f6; padding: 14px; }
-    .box { max-width: 720px; margin: 0 auto 14px; background: #141b24; border: 1px solid #263241; border-radius: 12px; padding: 14px; }
-    h2, h3 { margin: 0 0 10px; font-size: 16px; }
-    input, textarea, select, button { width: 100%; border-radius: 8px; border: 1px solid #2d3b4e; background: #0d131a; color: #fff; padding: 10px; margin-bottom: 10px; font-size: 14px; }
-    button { background: #16a34a; border: none; font-weight: 600; cursor: pointer; }
-    button.secondary { background: #2563eb; }
-    button.ghost { background: #1e293b; }
-    .row { display: flex; gap: 8px; }
-    .row > * { flex: 1; }
-    .chat { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .msg { padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; line-height: 1.45; font-size: 14px; }
-    .user { background: #1d4ed8; align-self: flex-end; max-width: 85%; }
-    .ai { background: #1f2937; align-self: flex-start; max-width: 90%; border: 1px solid #334155; }
-    .sys { background: #13221a; color: #86efac; font-size: 12px; }
-    .small { font-size: 12px; color: #94a3b8; margin-top: -4px; margin-bottom: 10px; }
-      .stage { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
-    .stage-title { font-size: 12px; color: #38bdf8; font-weight: 600; margin-bottom: 6px; }
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --card-2: #131d33;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --accent: #22c55e;
+      --accent-2: #3b82f6;
+      --user-bg: #1d4ed8;
+      --ai-bg: #1e293b;
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --accent: #16a34a;
+      --accent-2: #2563eb;
+      --user-bg: #2563eb;
+      --ai-bg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+    }
+    .app { max-width: 780px; margin: 0 auto; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #22c55e);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      flex: 0 0 auto;
+    }
+    .active-proj-pill {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 170px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent-2);
+      color: #fff;
+      border-color: var(--accent-2);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h2 { margin: 0 0 8px; font-size: 17px; }
+    h3 { margin: 0 0 8px; font-size: 14px; }
+    .muted { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button.secondary { background: var(--accent-2); }
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.icon-btn {
+      width: 44px;
+      height: 42px;
+      padding: 0;
+      flex: 0 0 auto;
+    }
+    .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+    .row > .grow { flex: 1 1 auto; }
+
+    .chat {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 54vh;
+      overflow-y: auto;
+      padding: 6px 2px;
+    }
+    .msg {
+      padding: 10px 12px;
+      border-radius: 12px;
+      max-width: 88%;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+    .msg.user { background: var(--user-bg); color: #fff; align-self: flex-end; }
+    .msg.ai { background: var(--ai-bg); color: var(--text); align-self: flex-start; }
+    .chat-vid {
+      width: 100%;
+      max-width: 360px;
+      border-radius: 10px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+
+    .agents-stage {
+      margin: 0 0 10px;
+      padding: 10px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: var(--card-2);
+    }
+    .agents-title { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
     .agents-list { display: flex; flex-wrap: wrap; gap: 6px; }
-    .agent-chip { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 12px; }
-    .lol-box { display: none; align-items: center; gap: 8px; background: #172033; border: 1px dashed #38bdf8; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px; }
-    .lol-bounce { display: inline-block; font-size: 18px; animation: lolHop 0.55s infinite alternate ease-in-out; }
-    @keyframes lolHop { from { transform: translateY(0) rotate(-6deg); } to { transform: translateY(-6px) rotate(8deg); } }
-    video.chat-vid { width: 100%; max-height: 260px; border-radius: 10px; margin-top: 8px; background: #000; }
+    .agent-chip {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .lol-box {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      margin: 8px 0 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      font-size: 13px;
+    }
+    .lol-emoji {
+      font-size: 20px;
+      display: inline-block;
+      animation: lolBounce 0.75s infinite alternate ease-in-out;
+    }
+    @keyframes lolBounce {
+      0% { transform: translateY(0) rotate(-8deg) scale(1); }
+      100% { transform: translateY(-5px) rotate(10deg) scale(1.12); }
+    }
+
+    .skill-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .skill-chip {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .skill-chip.active {
+      border-color: var(--accent);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+    svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <h2>SKJ MASTER AI</h2>
-    <div class="small">Keys are saved locally in this browser only.</div>
-    <input id="geminiKey" type="password" placeholder="Gemini API Key" />
-    <input id="sbUrl" type="text" placeholder="Supabase Project URL (https://...supabase.co)" />
-    <input id="sbKey" type="password" placeholder="Supabase Publishable / Anon Key" />
-    <input id="ghRepo" type="text" placeholder="GitHub Repo (e.g. jamrizwanaslam/SKJ-MASTER-AI)" />
-    <div class="row">
-      <button onclick="saveConfig()">Save Settings</button>
-      <button class="secondary" onclick="loadStorySkill()">Load skills/story.md</button>
-    </div>
-    <div id="status" class="msg sys" style="display:none;"></div>
-  </div>
-
-  <div class="box">
-    <h3>Chat & Persistent Memory</h3>
-    <div id="chat" class="chat"></div>
-          <div id="lolBox" class="lol-box">
-        <span class="lol-bounce">🤪⚡</span>
-        <span id="lolText">SKJ MASTER AI dimagh chala raha hai...</span>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><circle cx="12" cy="12" r="2.5"/></svg>
+        </span>
+        <span>SKJ MASTER AI</span>
       </div>
-      <div id="agentStage" class="stage">
-        <div class="stage-title">🤖 Helper Agents Live Stage</div>
-        <div id="agentsList" class="agents-list">
-          <div class="agent-chip">Abhi koi active helper agent nahi — permission ke baad yahan aayenge.</div>
+      <div class="active-proj-pill" id="activeProjPill">Project: SKJ MASTER AI</div>
+      <button type="button" class="ghost icon-btn" onclick="toggleTheme()" title="Theme" aria-label="Toggle Theme">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="chatPanel" onclick="switchTab('chatPanel', this)">Chat</button>
+      <button type="button" class="tab-btn" data-tab="projectsPanel" onclick="switchTab('projectsPanel', this)">Projects</button>
+      <button type="button" class="tab-btn" data-tab="skillsPanel" onclick="switchTab('skillsPanel', this)">Skills</button>
+      <button type="button" class="tab-btn" data-tab="settingsPanel" onclick="switchTab('settingsPanel', this)">Settings</button>
+    </div>
+
+    <!-- CHAT TAB -->
+    <div id="chatPanel" class="panel active">
+      <div class="card">
+        <div class="agents-stage" id="agentsStage">
+          <div class="agents-title">Helper Agents Live Stage</div>
+          <div class="agents-list" id="agentsList">
+            <span class="muted" style="margin:0;">Abhi koi active helper agent nahi — permission ke baad yahan aayenge.</span>
+          </div>
+        </div>
+
+        <div id="chat" class="chat"></div>
+
+        <div id="lolBox" class="lol-box">
+          <span class="lol-emoji">🤪</span>
+          <span id="lolText">SKJ MASTER AI soch raha hai...</span>
+        </div>
+
+        <textarea id="prompt" rows="3" placeholder="Ask SKJ MASTER AI, or say: remember my name is ..."></textarea>
+
+        <div class="row">
+          <button type="button" class="secondary icon-btn" onclick="startVoiceInput()" title="Voice Input" aria-label="Voice Input">
+            <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+          </button>
+
+          <button type="button" class="ghost" id="voiceToggleBtn" onclick="toggleSpeakReply()" title="Toggle Voice Reply" aria-label="Toggle Voice Reply">
+            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span id="voiceStateText">ON</span>
+          </button>
+
+          <button type="button" class="icon-btn grow" onclick="sendMessage()" title="Send" aria-label="Send Message">
+            <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+
+          <button type="button" class="ghost icon-btn" onclick="viewMemories()" title="Memories" aria-label="View Memories">
+            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </button>
         </div>
       </div>
-    <textarea id="prompt" rows="3" placeholder="Ask SKJ MASTER AI, or say: remember my name is ..."></textarea>
-    <div class="row">
-            <button type="button" class="secondary" onclick="startVoiceInput()">Mic</button>
-      <button type="button" class="ghost" id="voiceBtn" onclick="toggleSpeakReply()">Voice: ON</button>
-      <button onclick="sendMessage()">Send</button>
-      <button class="ghost" onclick="viewMemories()">Memories</button>
     </div>
+
+    <!-- PROJECTS TAB -->
+    <div id="projectsPanel" class="panel">
+      <div class="card">
+        <h2>Project Workspaces</h2>
+        <p class="muted">Har project ke alag instructions rakho taake kaam mix na ho.</p>
+
+        <label for="projectSelect">Active Project</label>
+        <select id="projectSelect" onchange="onProjectChange()">
+          <option value="SKJ MASTER AI Development">SKJ MASTER AI Development</option>
+          <option value="Secret FM">Secret FM</option>
+          <option value="AKHLAQ NAMA">AKHLAQ NAMA</option>
+          <option value="Jungle ka Chhalaawa">Jungle ka Chhalaawa</option>
+        </select>
+
+        <label for="newProjectName">Naya Project Name</label>
+        <div class="row" style="margin-top:4px;">
+          <input id="newProjectName" class="grow" placeholder="e.g. Horror Shorts Series" />
+          <button type="button" class="secondary" onclick="addNewProject()">Add</button>
+        </div>
+
+        <label for="projectInstructions">Project Instructions (Is project ke rules)</label>
+        <textarea id="projectInstructions" rows="4" placeholder="Is project ka goal, tone, aur rules likho..."></textarea>
+
+        <div class="row">
+          <button type="button" onclick="saveProjectDetails()">Save Project</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SKILLS TAB -->
+    <div id="skillsPanel" class="panel">
+      <div class="card">
+        <h2>Departments & Skills</h2>
+        <p class="muted">Zero-budget modular skills — jo chaho enable/disable karo.</p>
+
+        <div class="skill-grid" id="skillsGrid"></div>
+
+        <div class="row">
+          <button type="button" class="secondary" onclick="loadStorySkill()">Load skills/story.md</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS TAB -->
+    <div id="settingsPanel" class="panel">
+      <div class="card">
+        <h2>Settings & Keys</h2>
+        <p class="muted">Keys sirf is browser ke localStorage mein save hoti hain.</p>
+
+        <label for="geminiKey">Gemini API Key</label>
+        <input id="geminiKey" type="password" placeholder="AIza..." />
+
+        <label for="sbUrl">Supabase Project URL (optional)</label>
+        <input id="sbUrl" type="text" placeholder="https://xxxx.supabase.co" />
+
+        <label for="sbKey">Supabase Anon Key (optional)</label>
+        <input id="sbKey" type="password" placeholder="eyJ..." />
+
+        <label for="ghRepo">GitHub Repo (owner/repo)</label>
+        <input id="ghRepo" type="text" placeholder="jamrizwanaslam/SKJ-MASTER-AI" />
+
+        <div class="row">
+          <button type="button" onclick="saveConfig()">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="status" class="status">Ready.</div>
   </div>
+
   <script>
     const els = {
       geminiKey: document.getElementById('geminiKey'),
@@ -75,20 +394,147 @@
       ghRepo: document.getElementById('ghRepo'),
       status: document.getElementById('status'),
       chat: document.getElementById('chat'),
-      prompt: document.getElementById('prompt')
+      prompt: document.getElementById('prompt'),
+      projectSelect: document.getElementById('projectSelect'),
+      projectInstructions: document.getElementById('projectInstructions'),
+      activeProjPill: document.getElementById('activeProjPill'),
+      skillsGrid: document.getElementById('skillsGrid')
     };
+
+    const DEFAULT_SKILLS = [
+      'Story Writing',
+      'Horror & Mystery',
+      'Research',
+      'YouTube Management',
+      '2D Cut-Out Animation',
+      'CapCut Editing Plan',
+      'Defensive Security Audit'
+    ];
 
     let storySkillText = '';
 
     function showStatus(text) {
-      els.status.style.display = 'block';
+      if (!els.status) return;
       els.status.textContent = text;
     }
-            function renderAgentsStage(agents) {
+
+    function switchTab(panelId, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const target = document.getElementById(panelId);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle('light');
+      localStorage.setItem('skj_theme', document.body.classList.contains('light') ? 'light' : 'dark');
+    }
+
+    function loadTheme() {
+      if (localStorage.getItem('skj_theme') === 'light') {
+        document.body.classList.add('light');
+      }
+    }
+
+    function getProjectsStore() {
+      try {
+        return JSON.parse(localStorage.getItem('skj_projects') || '{}');
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveProjectsStore(store) {
+      localStorage.setItem('skj_projects', JSON.stringify(store));
+    }
+
+    function renderProjectsUI() {
+      const store = getProjectsStore();
+      const names = new Set([
+        'SKJ MASTER AI Development',
+        'Secret FM',
+        'AKHLAQ NAMA',
+        'Jungle ka Chhalaawa',
+        ...Object.keys(store)
+      ]);
+      const current = localStorage.getItem('skj_active_project') || 'SKJ MASTER AI Development';
+
+      els.projectSelect.innerHTML = '';
+      names.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === current) opt.selected = true;
+        els.projectSelect.appendChild(opt);
+      });
+
+      els.projectInstructions.value = store[current] || '';
+      els.activeProjPill.textContent = 'Project: ' + current;
+    }
+
+    function onProjectChange() {
+      const name = els.projectSelect.value;
+      localStorage.setItem('skj_active_project', name);
+      const store = getProjectsStore();
+      els.projectInstructions.value = store[name] || '';
+      els.activeProjPill.textContent = 'Project: ' + name;
+      showStatus('Active project: ' + name);
+    }
+
+    function addNewProject() {
+      const inp = document.getElementById('newProjectName');
+      const name = (inp ? inp.value : '').trim();
+      if (!name) return showStatus('Naya project name likho.');
+      const store = getProjectsStore();
+      if (!store[name]) store[name] = '';
+      saveProjectsStore(store);
+      localStorage.setItem('skj_active_project', name);
+      if (inp) inp.value = '';
+      renderProjectsUI();
+      showStatus('Project added: ' + name);
+    }
+
+    function saveProjectDetails() {
+      const name = els.projectSelect.value;
+      const store = getProjectsStore();
+      store[name] = els.projectInstructions.value;
+      saveProjectsStore(store);
+      showStatus('Project saved: ' + name);
+    }
+
+    function getEnabledSkills() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('skj_skills') || 'null');
+        return Array.isArray(saved) ? saved : DEFAULT_SKILLS.slice();
+      } catch (_) {
+        return DEFAULT_SKILLS.slice();
+      }
+    }
+
+    function renderSkillsUI() {
+      const enabled = getEnabledSkills();
+      els.skillsGrid.innerHTML = '';
+      DEFAULT_SKILLS.forEach(skill => {
+        const isOn = enabled.includes(skill);
+        const chip = document.createElement('div');
+        chip.className = 'skill-chip' + (isOn ? ' active' : '');
+        chip.innerHTML = `<span>${skill}</span><strong>${isOn ? 'ON' : 'OFF'}</strong>`;
+        chip.onclick = () => {
+          const cur = getEnabledSkills();
+          const next = cur.includes(skill) ? cur.filter(x => x !== skill) : [...cur, skill];
+          localStorage.setItem('skj_skills', JSON.stringify(next));
+          renderSkillsUI();
+          showStatus(skill + (next.includes(skill) ? ' enabled.' : ' disabled.'));
+        };
+        els.skillsGrid.appendChild(chip);
+      });
+    }
+
+    function renderAgentsStage(agents) {
       const box = document.getElementById('agentsList');
-          if (!box || !Array.isArray(agents) || !agents.length) return;
-              
-              box.innerHTML = '';
+      if (!box || !Array.isArray(agents) || !agents.length) return;
+      box.innerHTML = '';
       agents.forEach(a => {
         const chip = document.createElement('div');
         chip.className = 'agent-chip';
@@ -126,10 +572,10 @@
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
 
-      const durationSec = Math.min(8, Math.max(2, Number(spec.seconds) || 5));
-      const titleText = String(spec.title || 'SKJ MASTER AI').slice(0, 32);
-      const bgColor = String(spec.bg || '#0f172a');
-      const shapeColor = String(spec.color || '#38bdf8');
+      const durationSec = Math.min(8, Math.max(2, Number(spec && spec.seconds) || 5));
+      const titleText = String((spec && spec.title) || 'SKJ MASTER AI').slice(0, 32);
+      const bgColor = String((spec && spec.bg) || '#0f172a');
+      const shapeColor = String((spec && spec.color) || '#38bdf8');
 
       recorder.start();
       const startTime = performance.now();
@@ -145,7 +591,7 @@
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 24px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(titleText, canvas.width / 2, 58);
+                  ctx.fillText(titleText, canvas.width / 2, 58);
 
           const x = 55 + progress * (canvas.width - 110);
           const y = 155 + Math.sin(progress * Math.PI * 3) * 24;
@@ -181,24 +627,24 @@
 
       statusLine.textContent = '✅ Video chatbox mein tayyar hai:';
       containerWrap.appendChild(vid);
-      els.chat.scrollTop = els.chat.scrollHeight;
+      if (els.chat) els.chat.scrollTop = els.chat.scrollHeight;
     }
 
     function addMsg(text, cls) {
       const wrap = document.createElement('div');
       wrap.className = 'msg ' + cls;
 
-      let cleanDisplay = text;
+      let cleanDisplay = String(text || '');
       let parsedAgents = null;
       let parsedVideo = null;
 
-      const agentMatch = text.match(/```AGENTS_JSON\s*([\s\S]*?)```/i);
+      const agentMatch = cleanDisplay.match(/```AGENTS_JSON\s*([\s\S]*?)```/i);
       if (agentMatch) {
         try { parsedAgents = JSON.parse(agentMatch[1].trim()); } catch (_) {}
         cleanDisplay = cleanDisplay.replace(agentMatch[0], '').trim();
       }
 
-      const vidMatch = text.match(/```VIDEO_SPEC\s*([\s\S]*?)```/i);
+      const vidMatch = cleanDisplay.match(/```VIDEO_SPEC\s*([\s\S]*?)```/i);
       if (vidMatch) {
         try { parsedVideo = JSON.parse(vidMatch[1].trim()); } catch (_) {}
         cleanDisplay = cleanDisplay.replace(vidMatch[0], '').trim();
@@ -217,28 +663,30 @@
         btn.type = 'button';
         btn.className = 'ghost';
         btn.style.marginTop = '8px';
-        btn.style.width = 'auto';
-        btn.style.padding = '6px 12px';
-        btn.textContent = 'Suno';
+        btn.style.padding = '6px 10px';
+        btn.title = 'Suno';
+        btn.setAttribute('aria-label', 'Suno');
+        btn.innerHTML = `<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
         btn.onclick = () => speakText(cleanDisplay);
         wrap.appendChild(btn);
       }
 
-      els.chat.appendChild(wrap);
-      els.chat.scrollTop = els.chat.scrollHeight;
+      if (els.chat) {
+        els.chat.appendChild(wrap);
+        els.chat.scrollTop = els.chat.scrollHeight;
+      }
 
       if (parsedVideo && cls.includes('ai')) {
         generateCanvasVideoInChat(parsedVideo, wrap);
       }
-          }
-        
-    
+    }
+
     function saveConfig() {
       localStorage.setItem('skj_cfg', JSON.stringify({
-        geminiKey: els.geminiKey.value.trim(),
-        sbUrl: els.sbUrl.value.trim().replace(/\/+$/, ''),
-        sbKey: els.sbKey.value.trim(),
-        ghRepo: els.ghRepo.value.trim()
+        geminiKey: els.geminiKey ? els.geminiKey.value.trim() : '',
+        sbUrl: els.sbUrl ? els.sbUrl.value.trim().replace(/\/+$/, '') : '',
+        sbKey: els.sbKey ? els.sbKey.value.trim() : '',
+        ghRepo: els.ghRepo ? els.ghRepo.value.trim() : ''
       }));
       showStatus('Settings saved locally in browser.');
     }
@@ -246,21 +694,25 @@
     function loadConfig() {
       const raw = localStorage.getItem('skj_cfg');
       if (!raw) return {};
-      const cfg = JSON.parse(raw);
-      els.geminiKey.value = cfg.geminiKey || '';
-      els.sbUrl.value = cfg.sbUrl || '';
-      els.sbKey.value = cfg.sbKey || '';
-      els.ghRepo.value = cfg.ghRepo || '';
-      return cfg;
+      try {
+        const cfg = JSON.parse(raw);
+        if (els.geminiKey) els.geminiKey.value = cfg.geminiKey || '';
+        if (els.sbUrl) els.sbUrl.value = cfg.sbUrl || '';
+        if (els.sbKey) els.sbKey.value = cfg.sbKey || '';
+        if (els.ghRepo) els.ghRepo.value = cfg.ghRepo || '';
+        return cfg;
+      } catch (_) {
+        return {};
+      }
     }
 
     async function loadStorySkill() {
       const cfg = loadConfig();
-      if (!cfg.ghRepo) return showStatus('Enter GitHub Repo first (e.g. jamrizwanaslam/SKJ-MASTER-AI).');
-      const url = `https://raw.githubusercontent.com/${cfg.ghRepo}/main/skills/story.md`;
+      const repo = cfg.ghRepo || 'jamrizwanaslam/SKJ-MASTER-AI';
+      const url = `https://raw.githubusercontent.com/${repo}/main/skills/story.md`;
       try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status + ' (if private repo or branch differs, check path)');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         storySkillText = await res.text();
         showStatus('Loaded skills/story.md (' + storySkillText.length + ' chars).');
       } catch (e) {
@@ -270,39 +722,38 @@
 
     async function fetchMemories(cfg) {
       if (!cfg.sbUrl || !cfg.sbKey) return [];
-      const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?select=key,value,skill,updated_at&order=id.desc&limit=20`, {
-        headers: {
-          'apikey': cfg.sbKey,
-          'Authorization': 'Bearer ' + cfg.sbKey
-        }
-      });
-      if (!res.ok) return [];
-      return await res.json();
+      try {
+        const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?select=key,value,skill,updated_at&order=id.desc&limit=20`, {
+          headers: {
+            'apikey': cfg.sbKey,
+            'Authorization': 'Bearer ' + cfg.sbKey
+          }
+        });
+        if (!res.ok) return [];
+        return await res.json();
+      } catch (_) {
+        return [];
+      }
     }
 
     async function upsertMemory(cfg, key, value, skill = 'general') {
-  if (!cfg.sbUrl || !cfg.sbKey) return 'Missing Supabase URL or Key';
-  try {
-    const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?on_conflict=key`, {
-      method: 'POST',
-      headers: {
-        'apikey': cfg.sbKey,
-        'Authorization': 'Bearer ' + cfg.sbKey,
-        'Content-Type': 'application/json',
-        'Prefer': 'resolution=merge-duplicates,return=minimal'
-      },
-      body: JSON.stringify([{ key, value, skill, updated_at: new Date().toISOString() }])
-    });
-    if (!res.ok) {
-      const errText = await res.text();
-      return `HTTP ${res.status}: ${errText}`;
+      if (!cfg.sbUrl || !cfg.sbKey) return false;
+      try {
+        const res = await fetch(`${cfg.sbUrl}/rest/v1/memories?on_conflict=key`, {
+          method: 'POST',
+          headers: {
+            'apikey': cfg.sbKey,
+            'Authorization': 'Bearer ' + cfg.sbKey,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{ key, value, skill, updated_at: new Date().toISOString() }])
+        });
+        return res.ok;
+      } catch (_) {
+        return false;
+      }
     }
-    return true;
-  } catch (err) {
-    return `Network/Fetch error: ${err.message}`;
-  }
-    }
-    
 
     async function viewMemories() {
       const cfg = loadConfig();
@@ -313,29 +764,32 @@
 
     async function sendMessage() {
       const cfg = loadConfig();
-      const text = els.prompt.value.trim();
+      const text = els.prompt ? els.prompt.value.trim() : '';
       if (!text) return;
-      if (!cfg.geminiKey) return showStatus('Enter Gemini API Key first.');
+      if (!cfg.geminiKey) {
+        showStatus('Enter Gemini API Key in Settings first.');
+        return;
+      }
 
-      els.prompt.value = '';
+      if (els.prompt) els.prompt.value = '';
       addMsg(text, 'user');
 
-      // Quick command to save memory directly: "remember <key>: <value>" or "remember <value>"
       const remMatch = text.match(/^remember\s+([^:]+):\s*(.+)$/i);
       if (remMatch) {
-        const saveRes = await upsertMemory(cfg, remMatch[1].trim(), remMatch[2].trim(), 'general');
-if (saveRes === true) {
-  addMsg(`Saved memory "${remMatch[1].trim()}".`);
-} else {
-  addMsg(`Failed to save memory -> ${saveRes}`);
-}
-return;
-        
+        const ok = await upsertMemory(cfg, remMatch[1].trim(), remMatch[2].trim(), 'user');
+        addMsg(ok ? `Saved memory "${remMatch[1].trim()}".` : 'Failed to save memory (check Supabase RLS policy).', 'ai');
+        return;
       }
 
       const mems = await fetchMemories(cfg);
       const memContext = mems.length ? mems.map(m => `- ${m.key}: ${m.value}`).join('\n') : 'None';
-                  const lolBox = document.getElementById('lolBox');
+
+      const activeProj = localStorage.getItem('skj_active_project') || 'SKJ MASTER AI Development';
+      const projStore = getProjectsStore();
+      const projRules = projStore[activeProj] || 'None';
+      const enabledSkills = getEnabledSkills().join(', ') || 'None';
+
+      const lolBox = document.getElementById('lolBox');
       const lolText = document.getElementById('lolText');
       const jokes = [
         '🤪 SKJ MASTER AI full speed mein soch raha hai... bore mat hona!',
@@ -353,50 +807,50 @@ return;
       }, 1600);
 
       const systemInstruction = [
-        'Tum SKJ MASTER AI ho — Rizwan aur unki team ka smart, confident, aur dostana AI master agent.',
+        'Tum SKJ MASTER AI ho — Rizwan ka smart, confident, aur dostana personal AI agent.',
         'Hamesha natural, clear, aur dostana Roman Urdu mein jawab do.',
+        `Active Project: ${activeProj}`,
+        `Active Project Rules: ${projRules}`,
+        `Enabled Skills: ${enabledSkills}`,
         `Persistent Memories:\n${memContext}`,
         storySkillText ? `Story Skill Instructions:\n${storySkillText}` : '',
         'Agar Persistent Memories mein koi baat maujood ho, to usay naturally yaad rakho.',
+        'Security stance: Sirf authorised/defensive security audit, safe testing, aur account/repo protection par madad karo; unauthorized hacking/attacks par nahi.',
         'STRICT PERMISSION RULE: Jab bhi koi helper agent banana ho ya chatbox ke andar 2D video/animation generate karni ho, pehle short plan batao aur Rizwan se saaf permission mango ("Kya main aage barh kar yeh banaoon?"). Permission ke bina agents ya VIDEO_SPEC mat do.',
         'JAB RIZWAN PERMISSION DEIN: 1) Helper agents ki list do aur saath mein yeh block bhi do: ```AGENTS_JSON\n[{"name":"AgentName","role":"Role","task":"Live kaam"}]\n``` taake UI ke Helper Agents Stage mein nazar aayein. 2) Agar video/2D animation maangi gayi ho to chatbox ke andar render karne ke liye yeh block bhi do: ```VIDEO_SPEC\n{"title":"SKJ MASTER AI","seconds":5,"bg":"#0f172a","color":"#38bdf8"}\n```',
         'Jawab ka style: seedha, practical, organized, aur bina kisi bekar lambai ke.'
       ].filter(Boolean).join('\n');
 
       try {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': cfg.geminiKey
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             system_instruction: { parts: [{ text: systemInstruction }] },
             contents: [{ role: 'user', parts: [{ text }] }]
           })
         });
         const data = await res.json();
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Koi jawab nahi aaya.';
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || 'Koi jawab nahi aaya.';
         addMsg(reply, 'ai');
       } catch (e) {
         addMsg('Error: ' + e.message, 'ai');
       } finally {
         clearInterval(lolTimer);
         if (lolBox) lolBox.style.display = 'none';
-          }
-          
+      }
+    }
 
-    loadConfig();
-            let speakEnabled = true;
+    let speakEnabled = true;
     let activeRec = null;
 
     function pickPakistaniOrFemaleVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       return (
-        voices.find(v => /ur-pk|urdu|pakistan/i.test(v.lang + ' ' + v.name)) ||
-        voices.find(v => /natural|neural|google uk english female|google us english|samantha|ava|aria|jenny|zira|priya|heera|female/i.test(v.name)) ||
-        voices.find(v => /hi-in|en-in|en-gb|en-us/i.test(v.lang)) ||
+        voices.find(v => /ur-PK|urdu|pakistan/i.test(v.lang + ' ' + v.name)) ||
+        voices.find(v => /natural|neural|google|female/i.test(v.name)) ||
+        voices.find(v => /hi-IN|en-GB|en-US/i.test(v.lang)) ||
         voices[0] ||
         null
       );
@@ -404,8 +858,8 @@ return;
 
     function toggleSpeakReply() {
       speakEnabled = !speakEnabled;
-      const btn = document.getElementById('voiceBtn');
-      if (btn) btn.textContent = speakEnabled ? 'Voice: ON' : 'Voice: OFF';
+      const lbl = document.getElementById('voiceStateText');
+      if (lbl) lbl.textContent = speakEnabled ? 'ON' : 'OFF';
       if (!speakEnabled && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -415,8 +869,8 @@ return;
     function speakText(text) {
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
-      const cleanText = text
-        .replace(/[#*`_~]/g, '')
+      const cleanText = String(text || '')
+        .replace(/[*#_`~]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
       if (!cleanText) return;
@@ -465,7 +919,7 @@ return;
           }
           if (transcript.trim()) {
             gotSpeech = true;
-            els.prompt.value = transcript.trim();
+            if (els.prompt) els.prompt.value = transcript.trim();
             showStatus('Sun raha hoon...');
           }
         };
@@ -475,7 +929,7 @@ return;
             listenWithLang(idx + 1);
             return;
           }
-          showStatus(`Voice error (${e.error || 'unknown'}). Dobara Mic dabao.`);
+          showStatus('Voice error (' + (e.error || 'unknown') + ').');
         };
 
         rec.onend = () => {
@@ -485,7 +939,7 @@ return;
           } else if (idx + 1 < langs.length) {
             listenWithLang(idx + 1);
           } else {
-            showStatus('Aawaz capture nahi hui—mic ke qareeb bol kar dobara try karo.');
+            showStatus('Aawaz capture nahi hui—dobara try karo.');
           }
         };
 
@@ -502,8 +956,11 @@ return;
     if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = () => pickPakistaniOrFemaleVoice();
     }
-    
+
+    loadTheme();
+    loadConfig();
+    renderProjectsUI();
+    renderSkillsUI();
   </script>
 </body>
-  </html>
-  
+</html>
